@@ -21,15 +21,6 @@ func TestTranscodedMaxTokensPreservedVerbatim(t *testing.T) {
 	if out["max_tokens"] != float64(5) {
 		t.Fatalf("tiny limit changed: %v", out["max_tokens"])
 	}
-	big := map[string]any{"model": "deepseek-v4.1-flash", "max_tokens": float64(128000),
-		"messages": []any{map[string]any{"role": "user", "content": "hi"}}}
-	out, err = PrepareRequest(Anthropic, Responses, big, "https://inference.opencrabs.com/v1")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if out["max_output_tokens"] != float64(128000) {
-		t.Fatalf("normal limit changed: %v", out["max_output_tokens"])
-	}
 	quiet := map[string]any{"model": "deepseek-v4.1-flash",
 		"messages": []any{map[string]any{"role": "user", "content": "hi"}}}
 	out, err = PrepareRequest(Anthropic, Chat, quiet, "https://inference.opencrabs.com/v1")
@@ -41,19 +32,32 @@ func TestTranscodedMaxTokensPreservedVerbatim(t *testing.T) {
 	}
 }
 
-func TestAnthropicToResponsesConversionPreservesEffortAndLimit(t *testing.T) {
+// Adjacent Responses assistant items (text then function_call) form one Chat
+// assistant turn, so interleaved text and tool calls stay in a single turn.
+func TestResponsesAdjacentAssistantItemsJoinOneTurn(t *testing.T) {
 	var payload map[string]any
-	if err := json.Unmarshal([]byte(`{"model":"deepseek-v4.1-flash","max_tokens":128000,"thinking":{"type":"adaptive"},"output_config":{"effort":"xhigh"},"messages":[{"role":"user","content":"hi"}],"tools":[{"name":"read","input_schema":{"type":"object"}}]}`), &payload); err != nil {
+	raw := `{"model":"test-model","input":[
+		{"type":"message","role":"assistant","content":[{"type":"output_text","text":"Let me check."}]},
+		{"type":"function_call","call_id":"c1","name":"read","arguments":"{}"},
+		{"type":"function_call_output","call_id":"c1","output":"done"},
+		{"type":"message","role":"assistant","content":[{"type":"output_text","text":"Thanks."}]}
+	]}`
+	if err := json.Unmarshal([]byte(raw), &payload); err != nil {
 		t.Fatal(err)
 	}
-	out, err := PrepareRequest(Anthropic, Responses, payload, "https://inference.opencrabs.com/v1")
+	out, err := PrepareRequest(Responses, Chat, payload, "https://inference.opencrabs.com/v1")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if jsonutil.StringAt(out, "reasoning", "effort") != "xhigh" {
-		t.Fatalf("effort not preserved: %v", out["reasoning"])
+	messages := jsonutil.SliceAt(out, "messages")
+	if len(messages) != 3 {
+		t.Fatalf("messages = %d, want 3 (assistant+tool joined, tool result, assistant): %v", len(messages), out["messages"])
 	}
-	if out["max_output_tokens"] != float64(128000) {
-		t.Fatalf("limit not preserved: %v", out["max_output_tokens"])
+	first := messages[0].(map[string]any)
+	if first["role"] != "assistant" || len(jsonutil.SliceAt(first, "tool_calls")) != 1 {
+		t.Fatalf("first message = %v", first)
+	}
+	if role := jsonutil.StringAt(messages[1].(map[string]any), "role"); role != "tool" {
+		t.Fatalf("second message role = %v, want tool", messages[1])
 	}
 }

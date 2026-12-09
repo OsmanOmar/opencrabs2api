@@ -2,6 +2,7 @@ package protocol
 
 import (
 	"context"
+	"errors"
 	"net/http/httptest"
 	"strings"
 	"testing"
@@ -43,5 +44,23 @@ func TestTranscodeStreamFallsBackToUpstreamModel(t *testing.T) {
 	}
 	if out := rr.Body.String(); !strings.Contains(out, `"model":"upstream-model"`) {
 		t.Fatalf("upstream model was not used as the fallback label:\n%s", out)
+	}
+}
+
+// A frame built from many lines must be bounded by cumulative size, not by
+// the per-line scanner cap alone, and the usage tracker must stop consuming
+// once over the limit instead of buffering without bound.
+func TestSSEFrameBoundsAreEnforced(t *testing.T) {
+	line := "data: " + strings.Repeat("x", 1<<20) + "\n"
+	frame := strings.Repeat(line, 17) + "\n"
+	if err := readSSE(strings.NewReader(frame), func(string, string) error { return nil }); !errors.Is(err, errSSEFrameTooLarge) {
+		t.Fatalf("readSSE err = %v, want errSSEFrameTooLarge", err)
+	}
+	observer := streamUsageObserver(Chat)
+	if _, err := observer.Write([]byte(frame)); !errors.Is(err, errSSEFrameTooLarge) {
+		t.Fatalf("tracker err = %v, want errSSEFrameTooLarge", err)
+	}
+	if _, err := observer.Write([]byte("data: {}\n\n")); !errors.Is(err, errSSEFrameTooLarge) {
+		t.Fatalf("tracker sticky err = %v, want errSSEFrameTooLarge", err)
 	}
 }
