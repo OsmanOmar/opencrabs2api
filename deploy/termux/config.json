@@ -1,0 +1,21 @@
+{
+  "listen": "0.0.0.0:8088",
+  "server_keys": [
+    "replace-with-your-own-local-api-key"
+  ],
+  "base_url": "https://inference.opencrabs.com/v1",
+  "opencrabs_home": "/data/data/com.termux/files/home/.opencrabs",
+  "data_dir": "/data/data/com.termux/files/home/opencrabs2api/state",
+  "auto_install": true,
+  "default_model": "deepseek-v4.1-flash",
+  "timeout_seconds": 300,
+  "max_body_mb": 32,
+  "protocol_mode": "native",
+  "models": {
+    "aliases": {
+      "claude-opencrabs": "deepseek-v4.1-flash",
+      "claude-opus-5": "deepseek-v4.1-flash",
+      "deepseek-v4.1-flash-free": "deepseek-v4.1-flash"
+    }
+  }
+}

@@ -1,0 +1,4 @@
+#!/data/data/com.termux/files/usr/bin/bash
+set -euo pipefail
+. "$HOME/.config/opencrabs2api/lib.sh"
+"$OC2A_BIN" -config "$OC2A_CONFIG_FILE" -print-key

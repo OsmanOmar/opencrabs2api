@@ -1,0 +1,10 @@
+services:
+  opencrabs2api:
+    build: .
+    ports:
+      - "127.0.0.1:8088:8088"
+    volumes:
+      - opencrabs2api-data:/data
+    restart: unless-stopped
+volumes:
+  opencrabs2api-data:

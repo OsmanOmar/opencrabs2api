@@ -1,0 +1,4 @@
+#!/data/data/com.termux/files/usr/bin/bash
+set -euo pipefail
+"$HOME/.local/bin/opencrabs2api-stop" || true
+exec "$HOME/.local/bin/opencrabs2api-start" "$@"

@@ -1,0 +1,45 @@
+#!/data/data/com.termux/files/usr/bin/bash
+set -euo pipefail
+. "$HOME/.config/opencrabs2api/lib.sh"
+
+pid="$(oc2a_find_pid)"
+if [[ -n "$pid" ]] && kill -0 "$pid" 2>/dev/null; then
+  printf '%s\n' "$pid" >"$OC2A_PID_FILE"
+  echo "status: running"
+  echo "pid: $pid"
+else
+  echo "status: stopped"
+fi
+
+echo "bind: 0.0.0.0:$OC2A_PORT"
+echo "local API: $OC2A_BASE_URL/v1"
+lan_ip="$(oc2a_lan_ip)"
+if [[ -n "$lan_ip" ]]; then
+  echo "LAN API: http://$lan_ip:$OC2A_PORT/v1"
+fi
+echo "config: $OC2A_CONFIG_FILE"
+echo "log: $OC2A_LOG_FILE"
+
+root_code="$(curl -sS -m 3 -o /dev/null -w '%{http_code}' "$OC2A_BASE_URL/healthz" 2>/dev/null || true)"
+echo "healthz HTTP: ${root_code:-unreachable}"
+
+api_key="$("$OC2A_BIN" -config "$OC2A_CONFIG_FILE" -print-key 2>/dev/null || true)"
+if [[ "$root_code" == "200" && -n "$api_key" ]]; then
+  response_file="$OC2A_STATE_DIR/models-status.json"
+  models_code="$(curl -sS -m 5 -o "$response_file" -w '%{http_code}' \
+    -H "Authorization: Bearer $api_key" \
+    "$OC2A_BASE_URL/v1/models" 2>/dev/null || true)"
+  echo "models HTTP: ${models_code:-unreachable}"
+  if [[ "$models_code" == "200" ]]; then
+    python3 - "$response_file" <<'PY'
+import json
+import sys
+
+try:
+    payload = json.load(open(sys.argv[1], encoding="utf-8"))
+    print(f"models: {len(payload.get('data', []))}")
+except Exception as exc:
+    print(f"models parse failed: {exc}")
+PY
+  fi
+fi

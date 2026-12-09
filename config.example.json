@@ -1,0 +1,40 @@
+{
+  "listen": "127.0.0.1:8088",
+  "server_keys": ["replace-with-your-own-local-api-key"],
+  "base_url": "https://inference.opencrabs.com/v1",
+  "upstream_user_agent": "OpenCrabs/0.6.2",
+  "data_dir": "data",
+  "auto_install": true,
+  "default_model": "deepseek-v4.1-flash",
+  "models": {
+    "aliases": {
+      "claude-opencrabs": "deepseek-v4.1-flash",
+      "claude-opus-5": "deepseek-v4.1-flash",
+      "deepseek-v4.1-flash-free": "deepseek-v4.1-flash"
+    }
+  },
+  "protocol_mode": "native",
+  "logging": {
+    "file_path": ""
+  },
+  "tts": {
+    "enabled": false,
+    "endpoint": "https://www.workbuddy.ai/v2/audio/speech",
+    "auth_file": "C:\\Users\\you\\AppData\\Local\\CodeBuddyExtension\\Data\\Public\\auth\\Tencent-Cloud.coding-copilot.info",
+    "proxy": "",
+    "gemini_proxy": null,
+    "model": "hunyuan-tts-2.5",
+    "voice": "f191_female_cn_tts2.5_flash",
+    "read_aloud_model": "",
+    "gemini_key_file": "C:\\Users\\you\\.ai-studio",
+    "gemini_voice": "Kore",
+    "sample_rate": 24000,
+    "sanitize": true,
+    "max_input_runes": 20000,
+    "chunk_runes": 280,
+    "max_concurrent": 2,
+    "timeout_seconds": 60
+  },
+  "timeout_seconds": 300,
+  "max_body_mb": 32
+}

@@ -1,0 +1,7 @@
+.git
+.research
+data
+config.json
+*.exe
+*.log
+opencrabs2api

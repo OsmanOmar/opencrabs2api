@@ -1,0 +1,21 @@
+#!/data/data/com.termux/files/usr/bin/bash
+set -euo pipefail
+. "$HOME/.config/opencrabs2api/lib.sh"
+
+pid="$(oc2a_find_pid)"
+if [[ -z "$pid" ]] || ! kill -0 "$pid" 2>/dev/null; then
+  rm -f "$OC2A_PID_FILE"
+  echo "opencrabs2api not running"
+  exit 0
+fi
+
+kill "$pid" 2>/dev/null || true
+for _ in 1 2 3 4 5 6 7 8 9 10; do
+  kill -0 "$pid" 2>/dev/null || break
+  sleep 0.5
+done
+if kill -0 "$pid" 2>/dev/null; then
+  kill -9 "$pid" 2>/dev/null || true
+fi
+rm -f "$OC2A_PID_FILE"
+echo "opencrabs2api stopped (pid $pid)"

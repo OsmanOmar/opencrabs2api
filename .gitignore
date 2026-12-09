@@ -1,0 +1,14 @@
+/.research/
+/data/
+/config.json
+/*.exe
+/opencrabs2api
+/*.log
+*.log.*
+/coverage.out
+/.env
+__pycache__/
+/bin/
+/work/
+/state/
+.playwright-cli/
