@@ -177,18 +177,6 @@ func decodeResponsesReasoning(item map[string]any) []bridgeBlock {
 	}}
 }
 
-// encodeResponsesReasoningInput renders a reasoning block for a Responses
-// request body. It reports false for blocks that carry neither a server-issued
-// id nor encrypted content: those came from a protocol whose wire format has no
-// reasoning reference (Chat text or Anthropic thinking), so replaying them
-// under a synthesized id can only be rejected as a stale reference.
-func encodeResponsesReasoningInput(block bridgeBlock) (map[string]any, bool) {
-	if block.ID == "" && block.Encrypted == "" {
-		return nil, false
-	}
-	return encodeResponsesReasoning(block, false), true
-}
-
 // encodeResponsesReasoning renders a reasoning block as a Responses reasoning
 // item with its text as the summary, synthesizing an ID when the block has
 // none. completed adds the "completed" status a response output item carries.
@@ -428,19 +416,6 @@ func encodeChatToolChoice(choice bridgeToolChoice) any {
 	switch choice.Mode {
 	case "named":
 		return map[string]any{"type": "function", "function": map[string]any{"name": choice.Name}}
-	case "auto", "none", "required":
-		return choice.Mode
-	default:
-		return nil
-	}
-}
-
-// encodeResponsesToolChoice renders a bridge tool choice for Responses, with
-// the name at the top level. It returns nil for an empty or unknown mode.
-func encodeResponsesToolChoice(choice bridgeToolChoice) any {
-	switch choice.Mode {
-	case "named":
-		return map[string]any{"type": "function", "name": choice.Name}
 	case "auto", "none", "required":
 		return choice.Mode
 	default:

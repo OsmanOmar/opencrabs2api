@@ -112,27 +112,3 @@ func chatToolImages(result bridgeBlock) (string, []bridgeBlock) {
 	}
 	return text.String(), images
 }
-
-// responsesToolContent renders a parsed tool result as Responses
-// function_call_output content: text parts as input_text and image parts as
-// input_image, with inline data turned back into a data URI. An unparsed
-// result is flattened by bridgeToolResultContent.
-func responsesToolContent(value any) any {
-	parts, ok := value.([]bridgeBlock)
-	if !ok {
-		return bridgeToolResultContent(value)
-	}
-	content := make([]any, 0, len(parts))
-	for _, part := range parts {
-		if part.Kind == "text" {
-			content = append(content, map[string]any{"type": "input_text", "text": part.Text})
-		} else {
-			url := part.URL
-			if url == "" {
-				url = "data:" + part.MediaType + ";base64," + part.Data
-			}
-			content = append(content, map[string]any{"type": "input_image", "image_url": url})
-		}
-	}
-	return content
-}

@@ -1,7 +1,6 @@
 package protocol
 
 import (
-	"errors"
 	"fmt"
 	"sort"
 	"strings"
@@ -546,8 +545,6 @@ func encodeBridgeRequest(protocol Protocol, request bridgeRequest) (map[string]a
 	switch protocol {
 	case Chat:
 		return encodeChatRequest(request)
-	case Responses:
-		return encodeResponsesRequest(request), nil
 	case Anthropic:
 		return encodeAnthropicRequest(request), nil
 	default:
@@ -556,16 +553,10 @@ func encodeBridgeRequest(protocol Protocol, request bridgeRequest) (map[string]a
 }
 
 // validateBridgeRequest rejects content the target protocol cannot represent
-// at all: a file in Responses instructions, and for Anthropic a file known
-// only by its file_id.
+// at all: for Anthropic a file known only by its file_id. (Conversion to
+// Responses requests is not supported by this gateway; see
+// encodeBridgeRequest.)
 func validateBridgeRequest(protocol Protocol, request bridgeRequest) error {
-	if protocol == Responses {
-		for _, block := range request.System {
-			if block.Kind == "file" {
-				return errors.New("file content is not valid inside Responses instructions; send it as a message input item")
-			}
-		}
-	}
 	blocks := make([]bridgeBlock, 0, len(request.System)+len(request.Developer))
 	blocks = append(blocks, request.System...)
 	blocks = append(blocks, request.Developer...)
@@ -824,179 +815,6 @@ func missingToolIDs(order []string, pending map[string]bool) []string {
 	}
 	sort.Strings(missing)
 	return missing
-}
-
-// responsesReasoning builds the Responses "reasoning" object. A nil result
-// omits the field.
-//
-// A bare effort string, or a reasoning object from which reasoningEffort reads
-// a level (a thinking block of type "enabled"/"adaptive" included), is
-// projected onto "reasoning.effort". Copying such a block through verbatim
-// (the old behavior) forwarded {"type":"adaptive"} and dropped the effort
-// completely, so a client asking for "max" reached the upstream with no
-// reasoning configuration at all.
-//
-// An object of type "disabled" yields nil and is omitted; one that yields no
-// level is forwarded unchanged, and a bare "none"/"disabled" string yields nil.
-func responsesReasoning(value any) any {
-	if object, ok := value.(map[string]any); ok {
-		if reasoningDisabled(object) {
-			return map[string]any{"effort": "none"}
-		}
-		// The object is reduced to the level reasoningEffort reads from it:
-		// an "effort" or "reasoning_effort" the client stated, else the rung
-		// of a thinking block's budget, else a level carried in "type".
-		// Responses takes only the level here, so the object's other keys
-		// (budget_tokens among them) are not forwarded.
-		if effort := reasoningEffort(object); effort != nil {
-			switch typed := effort.(type) {
-			case string:
-				return map[string]any{"effort": typed}
-			case map[string]any:
-				return typed
-			default:
-				return map[string]any{"effort": typed}
-			}
-		}
-		return object
-	}
-	switch typed := value.(type) {
-	case string:
-		if effort, ok := normalizeEffortValue(typed); ok {
-			if effort == nil {
-				return nil
-			}
-			return map[string]any{"effort": effort}
-		}
-		return map[string]any{"effort": typed}
-	case map[string]any:
-		return typed
-	default:
-		return value
-	}
-}
-
-// encodeResponsesRequest encodes a bridge request as a Responses body.
-// Instructions come from the system blocks and a leading developer message
-// from the developer blocks. Each message becomes one or more input items:
-// reasoning blocks become reasoning items (only when they carry a
-// server-issued ID or encrypted content), text and images become content
-// parts, files input_file parts, and tool calls and results standalone
-// function_call and function_call_output items.
-func encodeResponsesRequest(request bridgeRequest) map[string]any {
-	output := map[string]any{"model": request.Model, "stream": request.Stream}
-	jsonutil.Put(output, "temperature", request.Temperature)
-	jsonutil.Put(output, "top_p", request.TopP)
-	jsonutil.Put(output, "max_output_tokens", request.MaxTokens)
-	jsonutil.Put(output, "stop", request.Stop)
-	jsonutil.Put(output, "metadata", request.Metadata)
-	if len(request.System) > 0 {
-		output["instructions"] = bridgeBlocksText(request.System)
-	}
-	if request.Reasoning != nil {
-		if reasoning := responsesReasoning(request.Reasoning); reasoning != nil {
-			output["reasoning"] = reasoning
-		}
-	}
-	if format := responsesTextFormat(request.ResponseFormat); format != nil {
-		output["text"] = map[string]any{"format": format}
-	}
-	jsonutil.Put(output, "parallel_tool_calls", request.ParallelToolCalls)
-	// Native-fidelity knobs. Each is emitted only when the client sent it, so
-	// a client that never sends them sees no behavior change, while clients
-	// that do send them benefit from prompt-cache affinity.
-	jsonutil.Put(output, "prompt_cache_key", request.PromptCacheKey)
-	jsonutil.Put(output, "safety_identifier", request.SafetyIdentifier)
-	jsonutil.Put(output, "service_tier", request.ServiceTier)
-	jsonutil.Put(output, "store", request.Store)
-
-	items := make([]any, 0, len(request.Messages)+1)
-	if len(request.Developer) > 0 {
-		items = append(items, map[string]any{
-			"type": "message", "role": "developer",
-			"content": []any{map[string]any{"type": "input_text", "text": bridgeBlocksText(request.Developer)}},
-		})
-	}
-	for _, message := range request.Messages {
-		var content []any
-		flushContent := func() {
-			if len(content) == 0 {
-				return
-			}
-			items = append(items, map[string]any{
-				"type":    "message",
-				"role":    normalizeResponsesRole(message.Role),
-				"content": content,
-			})
-			content = nil
-		}
-		for _, block := range message.Blocks {
-			switch block.Kind {
-			case "reasoning":
-				flushContent()
-				// Only replay reasoning the upstream actually issued. A block
-				// that arrived as plain text (Chat/Anthropic history) has no
-				// server-side id, and synthesizing one guarantees a stale
-				// reasoning-reference rejection, which previously forced every
-				// such turn through the strip-and-retry path.
-				if item, ok := encodeResponsesReasoningInput(block); ok {
-					items = append(items, item)
-				}
-			case "text":
-				kind := "input_text"
-				if message.Role == "assistant" {
-					kind = "output_text"
-				}
-				content = append(content, map[string]any{"type": kind, "text": block.Text})
-			case "image":
-				url := block.URL
-				if url == "" && block.Data != "" {
-					url = "data:" + block.MediaType + ";base64," + block.Data
-				}
-				content = append(content, map[string]any{"type": "input_image", "image_url": url})
-			case "file":
-				item := map[string]any{"type": "input_file"}
-				jsonutil.Put(item, "file_id", block.FileID)
-				jsonutil.Put(item, "file_data", block.Data)
-				jsonutil.Put(item, "filename", block.Filename)
-				content = append(content, item)
-			case "tool_call":
-				flushContent()
-				items = append(items, map[string]any{
-					"type":      "function_call",
-					"call_id":   block.ID,
-					"name":      block.Name,
-					"arguments": bridgeArgumentsJSON(block),
-				})
-			case "tool_result":
-				flushContent()
-				items = append(items, map[string]any{
-					"type":    "function_call_output",
-					"call_id": block.CallID,
-					"output":  responsesToolContent(block.Result),
-				})
-			}
-		}
-		flushContent()
-	}
-	output["input"] = items
-	if len(request.Tools) > 0 {
-		tools := make([]any, 0, len(request.Tools))
-		for _, tool := range request.Tools {
-			tools = append(tools, map[string]any{
-				"type":        "function",
-				"name":        tool.Name,
-				"description": tool.Description,
-				"parameters":  schemaOrDefault(tool.Schema),
-				"strict":      tool.Strict,
-			})
-		}
-		output["tools"] = tools
-		if choice := encodeResponsesToolChoice(request.ToolChoice); choice != nil {
-			output["tool_choice"] = choice
-		}
-	}
-	return output
 }
 
 // encodeAnthropicRequest encodes a bridge request as an Anthropic Messages

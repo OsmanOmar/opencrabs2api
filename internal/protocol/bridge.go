@@ -68,8 +68,8 @@ type bridgeToolChoice struct {
 // every request encoder reads. System and Developer instructions stay apart so
 // the Chat and Responses encoders can keep them distinct; the Anthropic
 // encoder merges them. Reasoning holds the client's reasoning controls as an
-// opaque value that reasoningEffort, responsesReasoning and anthropicThinking
-// project onto each target.
+// opaque value that reasoningEffort and anthropicThinking project onto each
+// target.
 type bridgeRequest struct {
 	Model       string
 	System      []bridgeBlock
@@ -157,16 +157,6 @@ func ConvertRequest(from, to Protocol, input map[string]any) (map[string]any, er
 	return encodeBridgeRequest(to, request)
 }
 
-// normalizeResponsesRole maps a bridge message role onto a Responses message
-// role: assistant stays, everything else becomes user. Bridge messages only
-// ever carry user and assistant, so this is a guard rather than a conversion.
-func normalizeResponsesRole(role string) string {
-	if role == "assistant" {
-		return "assistant"
-	}
-	return "user"
-}
-
 // schemaOrDefault substitutes an empty object schema for a tool that declared
 // no parameters.
 func schemaOrDefault(value any) any {
@@ -203,32 +193,6 @@ func chatResponseFormat(format any) any {
 			return nil
 		}
 		return map[string]any{"type": "json_schema", "json_schema": nested}
-	default:
-		return nil
-	}
-}
-
-// responsesTextFormat converts a bridge-level response format into the object
-// accepted by the Responses "text.format" field. A Chat-style nested
-// json_schema is flattened into the inline shape Responses expects.
-func responsesTextFormat(format any) any {
-	object, ok := format.(map[string]any)
-	if !ok {
-		return nil
-	}
-	switch jsonutil.StringAt(object, "type") {
-	case "text", "json_object":
-		return object
-	case "json_schema":
-		if nested, ok := object["json_schema"].(map[string]any); ok {
-			flattened := make(map[string]any, len(nested)+1)
-			for key, value := range nested {
-				flattened[key] = value
-			}
-			flattened["type"] = "json_schema"
-			return flattened
-		}
-		return object
 	default:
 		return nil
 	}

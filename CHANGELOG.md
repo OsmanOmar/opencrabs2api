@@ -10,7 +10,7 @@
 
 - **对齐 OpenCrabs v0.6.2**（`87f84a3`）：发往上游的 User-Agent 改为 `OpenCrabs/0.6.2` 并接通 `upstream_user_agent` 配置覆盖。官方客户端自 0.6.1 起在 Chat 路由改发 `combo`（#3203），但代理目录仍只发布 `deepseek-v4.1-flash` 别名且 Messages/Responses 拒绝裸 `combo`（实测），故默认模型与别名目标保持 `deepseek-v4.1-flash`，`combo` 成为解析到 `default_model` 的内置名称。安装申请补齐官方 acquire 的第三个阶段：同 ID reissue 仍被 409 拒绝时才持久化新 ID 再申请。内置模型窗口仍为 200k。
 - **从参考项目 opencode2api v1.5.2 选择性移植适用部分**（源码已更新至 `fc7744a` 及 #198 `2e938ef`）：Responses 相邻 assistant 项合并为一轮、SSE 累计帧界限（16 MiB）、媒体恢复保留最近 HTTP 响应、Retry-After 值校验、Chat 折叠超 64 MiB 显式报错、opt-in 轮转日志文件（`logging.file_path`）。未移植部分（Zen 匿名流续写、free-tier shaping、ForwardStream 重写、别名系统替换）及原因见验证记录。
-- **适配残留排查**：删除两个 Zen 专属输出预算下限（64 与 16；实测上游接受 `max_tokens=1`，转换现原样保留预算）与无生产调用方的适配代码（commentary 续写、rotation stream、工具改名 machinery、SystemOne、`ForcedEffort`、`tool_result` 特判回退通用 flatten）。上游把工具前缀改为 `mcp_` 是 Zen 闸门专属理由、不采纳，保留内嵌标记 `clint_`。
+- **适配残留排查**：删除两个 Zen 专属输出预算下限（64 与 16；实测上游接受 `max_tokens=1`，转换现原样保留预算）与无生产调用方的适配代码（commentary 续写、rotation stream、工具改名 machinery、SystemOne、`ForcedEffort`、Responses 目标请求编码器及 `tool_result` 特判）。上游把工具前缀改为 `mcp_` 是 Zen 闸门专属理由、不采纳，保留内嵌标记 `clint_`。
 - Termux 部署脚本补回设备侧验证过的 TLS 证书环境变量（`SSL_CERT_FILE`/`SSL_CERT_DIR`）。
 
 ### 仓库
