@@ -17,7 +17,7 @@ func WriteJSON(w http.ResponseWriter, status int, value any) {
 // WriteJSONStatus writes value as a JSON body with the given status without
 // touching the headers, so a caller can set a Content-Type or Cache-Control of
 // its own first. An encoding error cannot be reported: the status is already
-// committed, and the body is simply cut short.
+// committed, and the body is truncated.
 func WriteJSONStatus(w http.ResponseWriter, status int, value any) {
 	w.WriteHeader(status)
 	_ = json.NewEncoder(w).Encode(value)

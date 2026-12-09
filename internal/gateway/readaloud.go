@@ -35,8 +35,8 @@ const (
 	// Bound each pass while new text is still arriving.
 	readAloudMaxFlushRunes = 560
 	// readAloudFrameBytes is the size of one binary WebSocket frame. It must
-	// stay even so frames never split a 16-bit sample; the client simply
-	// appends every frame to its playback queue.
+	// stay even so frames never split a 16-bit sample; the client appends
+	// every frame to its playback queue verbatim.
 	readAloudFrameBytes = 32 * 1024
 	// readAloudWriteTimeout bounds one frame write to a client that stopped
 	// reading.

@@ -294,7 +294,7 @@ func (emitter *bridgeStreamEncoder) start() error {
 // emitText writes a text delta, closing the reasoning block first for
 // Anthropic and Responses, whose content blocks are sequential. Anthropic
 // opens a text content block and Responses a message output item with a text
-// part, each on the first delta; Chat just takes the delta.
+// part, each on the first delta; Chat takes the delta directly.
 func (emitter *bridgeStreamEncoder) emitText(delta string) error {
 	if emitter.target == Anthropic || emitter.target == Responses {
 		if err := emitter.finishReasoning(); err != nil {

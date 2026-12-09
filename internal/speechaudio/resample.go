@@ -7,7 +7,7 @@ import (
 )
 
 // Gemini supplies 24 kHz samples while the Claude Code player requests 16 kHz.
-// The 3:2 ratio needs just two phases (integer and half-sample). Windowed sinc
+// The 3:2 ratio needs only two phases (integer and half-sample). Windowed sinc
 // interpolation low-passes the input before decimation to prevent aliasing.
 const filterRadius = 24
 

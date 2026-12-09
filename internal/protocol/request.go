@@ -904,7 +904,7 @@ func encodeResponsesRequest(request bridgeRequest) map[string]any {
 	jsonutil.Put(output, "parallel_tool_calls", request.ParallelToolCalls)
 	// Native-fidelity knobs. Each is emitted only when the client sent it, so
 	// a client that never sends them sees no behavior change, while clients
-	// that do send them ride prompt-cache affinity.
+	// that do send them benefit from prompt-cache affinity.
 	jsonutil.Put(output, "prompt_cache_key", request.PromptCacheKey)
 	jsonutil.Put(output, "safety_identifier", request.SafetyIdentifier)
 	jsonutil.Put(output, "service_tier", request.ServiceTier)

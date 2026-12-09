@@ -139,4 +139,4 @@ docker compose exec opencrabs2api opencrabs2api -config /data/config.json -print
 
 默认只发布到宿主机回环、数据用命名卷、容器用自有安装凭证；可只读挂载宿主 OpenCrabs 目录并设 `OPENCRABS_HOME`。容器运行尚未验证。
 
-GPL-3.0。更新日志见 [CHANGELOG.md](CHANGELOG.md)，来源版本及复用代码见 [NOTICE.md](NOTICE.md)。
+GPL-3.0。更新日志见 [CHANGELOG.md](CHANGELOG.md)。

@@ -98,8 +98,9 @@ type bridgeRequest struct {
 	Seed              any
 	// Native-fidelity knobs, decoded from Chat and Responses bodies and
 	// re-emitted only by the Chat and Responses encoders; the Anthropic
-	// decoder and encoder ignore them. prompt_cache_key is the big one: some
-	// clients send a session-sliced ID here and ride prompt-cache affinity;
+	// decoder and encoder ignore them. prompt_cache_key is the most
+	// consequential of these: some clients send a session-sliced ID here and
+	// benefit from prompt-cache affinity;
 	// without it every proxied turn pays full attention over the whole
 	// history.
 	PromptCacheKey   any

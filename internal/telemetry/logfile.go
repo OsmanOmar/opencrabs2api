@@ -1,7 +1,7 @@
-// Adapted from opencode2api's internal/telemetry/logfile.go (GPL-3.0),
-// absorbed from upstream v1.5.2 (#116): a size-rotating append-only log file
-// sink with a single backup, so a long-running gateway cannot fill the disk
-// through its log file.
+// Selectively adopted from upstream v1.5.2 (#116)'s
+// internal/telemetry/logfile.go (GPL-3.0): a size-rotating append-only log
+// file sink with a single backup, so a long-running gateway cannot fill the
+// disk through its log file.
 package telemetry
 
 import (

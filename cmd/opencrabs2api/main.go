@@ -58,7 +58,7 @@ func run() error {
 	}
 	// Optional rotating log file (opencode2api v1.5.2, #116): when configured,
 	// slog output goes only to that file; script-level stderr redirection then
-	// receives just pre-config errors. Fail-open: a bad log path keeps stderr.
+	// receives only pre-config errors. Fail-open: a bad log path keeps stderr.
 	if cfg.Logging.FilePath != "" {
 		sink := telemetry.NewLogFile()
 		if err := sink.Apply(cfg.Logging.FilePath); err != nil {

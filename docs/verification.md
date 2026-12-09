@@ -287,11 +287,11 @@ Go 单元与集成测试、`go vet ./...` 通过；Windows amd64 和 Linux amd64
 上游源码以 thin clone 拉到 `E:\opencrabs-src`（`git clone --depth 1 --branch v0.6.2 --filter=blob:none`，`promisor=true`、`partialclonefilter=blob:none`、shallow；HEAD `87f84a3546c32efdbd2cdec0d76f41ed5e69e2f1`，tag 时间 2026-12-07，所述版本于 2026-12-06 发布），并 fetch 了 `v0.6.0`、`v0.6.1` tag 做树级 diff。`src/brain/provider/` 在 0.6.0→0.6.2 的相关变化：
 
 - `identity.rs`：新增 `Vendor::OpenCrabs`，官方客户端开始对 `inference.opencrabs.com` 发送 User-Agent（#3138 的修复落在 0.6.1）；`model_fetch.rs` 的目录请求和 `opencrabs_acquire.rs` 的 install 请求、`generate_image.rs`、`openai_stt.rs`、`openai_tts.rs` 同样补上 `identity::user_agent()`，即 `OpenCrabs/{VERSION}`。网关此前已在全部上游路由发送 UA（指纹只含 Authorization、UA、Accept、Content-Type），故只需把版本号 0.6.0→0.6.2，并把从未生效的 `upstream_user_agent` 配置字段接到发送路径（空值用内置值，校验拒绝控制字符与超长）。
-- `opencrabs_acquire.rs`：acquire 阶梯（先申请→409 同 ID reissue→仍 409 才换新 ID 并先持久化）本身在 0.6.0 已存在，网关原实现停在第二档且会永久卡在死 ID 上；本次补齐第三档。401/403/429/5xx 不轮换身份的行为不变（仍有单测覆盖）。
+- `opencrabs_acquire.rs`：acquire 阶梯（先申请→409 同 ID reissue→仍 409 才换新 ID 并先持久化）本身在 0.6.0 已存在，网关原实现止于第二阶段且会持续停留在失效的 install ID 上；本次补齐第三阶段。401/403/429/5xx 不轮换身份的行为不变（仍有单测覆盖）。
 - 模型改名（#3203，0.6.1）：官方客户端的内置 provider 改发 `combo`，上游 `config.toml.example` 同步改为 `default_model = "combo"`，并对已有配置做 deepseek→combo 迁移；注释与迁移测试明确代理保留 `deepseek-v4.1-flash` 别名供改名前的客户端使用。`OPENCRABS_CONTEXT_WINDOW` 在 0.6.2 仍为 `200_000`，`OPENCRABS_BASE_URL` 未变，install 请求/响应形状未变，`factory.rs` 的 `try_create_opencrabs` 未变（仍是 Chat 路由）。utils/http 的统一客户端、stream 超时、PrefillTimeout 重试、Gemini 默认模型解析等变化都是官方客户端内部行为；网关是透传型网关且已有自己的超时/心跳/错误透传语义，不跟随。
 
 2026-12-09 用部署网关 state 中的既有安装 token 直连上游做最小探测（token 未落入任何记录）：
-- `GET /v1/models` 对 `OpenCrabs/0.6.0`、`OpenCrabs/0.6.1`、`OpenCrabs/0.6.2` 均 200 且只发布 `deepseek-v4.1-flash`（`owned_by=alias`）；`claude-cli/2.1.323` 仍被 403 `client_required` 拒绝。结论：网关门按产品名前缀判断，不是精确版本号，但内置值仍对齐当前官方客户端。
+- `GET /v1/models` 对 `OpenCrabs/0.6.0`、`OpenCrabs/0.6.1`、`OpenCrabs/0.6.2` 均 200 且只发布 `deepseek-v4.1-flash`（`owned_by=alias`）；`claude-cli/2.1.323` 仍被 403 `client_required` 拒绝。结论：接入限制按 User-Agent 产品名前缀判断，与具体版本号无关；内置值仍对齐当前官方客户端。
 - Chat：`combo` 与 `deepseek-v4.1-flash` 均 200（响应 model 为后端 `cb/glm-5.3-flash`）。
 - Messages：`combo` → 404 `unknown model`；`deepseek-v4.1-flash` → 200。
 - Responses：`combo` → 404 `model_not_found`；`deepseek-v4.1-flash` → 200。
@@ -299,25 +299,25 @@ Go 单元与集成测试、`go vet ./...` 通过；Windows amd64 和 Linux amd64
 
 因此没有按上游客户端那样把默认模型切换为 `combo`（那样 Messages/Responses 会直接 404）；`default_model` 与别名目标保持 `deepseek-v4.1-flash`，新增内置名称 `combo`（含 `opencrabs/combo`）解析到 `default_model`，使改名后的客户端在任何协议下都可用，显式配置的同名 alias 仍优先。
 
-本次改动：`internal/upstream/client.go`（UA 版本与覆盖、install 第三档）、`internal/config/config.go`（UA 校验）、`internal/config/aliases.go`（combo 内置名）、`internal/gateway/gateway.go`（status 暴露实际 UA），并在 upstream/config/gateway 测试中钉住 `OpenCrabs/0.6.2` 字面值、双 409 换新身份、同 ID reissue 不变、429 不轮换身份、UA 配置校验与 combo 原生转发；`docs/verification.md` 历史小节中的 0.6.0 记录按时间保留。部署的 `config.json` 未改（其中的 deepseek 目标在全部路由仍有效），重新部署后生效。
+本次改动：`internal/upstream/client.go`（UA 版本与覆盖、install 第三阶段）、`internal/config/config.go`（UA 校验）、`internal/config/aliases.go`（combo 内置名）、`internal/gateway/gateway.go`（status 暴露实际 UA），并在 upstream/config/gateway 测试中钉住 `OpenCrabs/0.6.2` 字面值、双 409 换新身份、同 ID reissue 不变、429 不轮换身份、UA 配置校验与 combo 原生转发；`docs/verification.md` 历史小节中的 0.6.0 记录按时间保留。部署的 `config.json` 未改（其中的 deepseek 目标在全部路由仍有效），重新部署后生效。
 
-## opencode2api v1.5.2 吸收（2026-12-09）
+## opencode2api v1.5.2 选择性移植（2026-12-09）
 
-参考源码 `E:\opencode2api`（jasonxu114514/opencode2api）已更新：fetch 后将本地分支 `local/v1.5.2` 的唯一本地补丁（title.go 两行）rebase 到 tag v1.5.2（`fc7744a`）之后的唯一新提交 #198（`2e938ef`，仅改 Zen/Go 文档 URL，本网关无对应 URL），新 HEAD `834290f`，原分支备份为 `local/v1.5.2-pre-198`。该仓库 `.git/config` 里误加的第二个远端 tiara（TiaraBasori/OpenCode2API，2026-10-16 本机操作留下的条目）已按要求删除：remote、全部 remote-tracking refs、tiara 专属 tag v2.0.0/v2.5.0 删除后 `gc --prune=now`，其提交对象已不可达；origin 与本地分支经 fsck/日志核验完好。此仓库的部署实例（`~/opencode2api`，v1.5.2-local 二进制）未重新部署。
+参考源码 `E:\opencode2api`（jasonxu114514/opencode2api）已更新：fetch 后将本地分支 `local/v1.5.2` 的唯一本地补丁（title.go 两行）rebase 到 tag v1.5.2（`fc7744a`）之后的唯一新提交 #198（`2e938ef`，仅改 Zen/Go 文档 URL，本网关无对应 URL），新 HEAD `834290f`，原分支备份为 `local/v1.5.2-pre-198`。该仓库 `.git/config` 里误配置的第二个远端 tiara（TiaraBasori/OpenCode2API，2026-10-16 本机操作留下的条目）已按要求删除：remote、全部 remote-tracking refs、tiara 专属 tag v2.0.0/v2.5.0 删除后 `gc --prune=now`，其提交对象已不可达；origin 与本地分支经 fsck/日志核验完好。此仓库的部署实例（`~/opencode2api`，v1.5.2-local 二进制）未重新部署。
 
-以本网关的适配基线 `3a66bd2`（local/v1.4.7，含上游 v1.4.7 `b296a61`）到 v1.5.2 的 15 个上游提交逐项对照后，吸收以下部分（均为 Chat 转换模式或两模式共用路径；默认原生模式的字节透传语义不变）：
+以本网关的适配基线 `3a66bd2`（local/v1.4.7，含上游 v1.4.7 `b296a61`）到 v1.5.2 的 15 个上游提交逐项对照后，移植以下部分（均为 Chat 转换模式或两模式共用路径；默认原生模式的字节透传语义不变）：
 
 - `14faec7`：Responses 解码时相邻 assistant 项（文本/reasoning/工具调用）合并为一轮，tool result 仍只并入纯工具的 user 消息（`internal/protocol/request.go` 的 `appendBridgeBlock` 改为变参并放宽 assistant 并入条件）。MEDIA 恢复重试若在传输层失败，保留最近一次缓冲的 HTTP 响应返回（`internal/gateway/mediarecovery.go`）。
-- `e2b2a7c`（protocol 部分）：`readSSE` 按累计帧字节数（16 MiB）而非仅单行上限截断多行帧；rename reader 改有界 `ReadSlice` 累计；usage tracker 对超限尾部/帧明确失败而不再无界缓冲；Chat 工具 rename 状态键加入 choice 索引（多 choice 时工具 index 都从 0 起不再串话）；上游 `Retry-After` 只转发纯秒数或 HTTP-date 值（原生与 Chat 两条路径）；Chat 的 SSE 折叠路径由静默截断改为超过 64 MiB 显式报错。未吸收同提交的 ForwardStream「先校验后转发」重写与 deferredStreamWriter：原生 relay 已有等价（且更强的字节级）界限，先校验后转发只影响 Chat 模式内部 relay，改为仅补帧界限，风险更低；Transcode 的错误文本泛化未吸收，Chat 错误保持与原生一致的正文透传（既有错误路径已做密钥剥离）。
-- `95575c5`（tools.go 部分）：只吸收 `ToolRenames.Add` 的零值 nil map 防护（兑现该类型「零值可用」的既有契约，通用修复）。其 `ClientToolPrefix` 由 `clint_` 改 `mcp_` 的部分经同日通用性复核后**不采纳**：上游改名是因为 Zen 免费层拒 `clint_` 字面量又不能拒 `mcp_`（会误拒 MCP 流量），这是 Zen 专属闸门，本网关上游无此证据；保留 distinctive 的 `clint_` 内嵌标记反而避免与真实 `mcp__…` 工具名撞前缀。该 machinery 在本网关无 gateway 调用方（休眠），前缀值不影响当前行为。
-- `30d6c08`（#116）：轮转日志文件 sink（32 MiB 触发、单 `.1` 备份、0600 文件/0700 目录、替换文件防护）移植为 `internal/telemetry/logfile.go`，新增 opt-in 配置 `logging.file_path`（相对配置文件解析，拒绝指向配置文件与 `data_dir` 状态文件）；配置后 slog 只写该文件（文本格式与原默认一致，写失败不影响服务、仍走 stderr 兜底），留空行为与既有脚本重定向完全一致。无 admin 热重载钩子，改路径需重启。
-- `9b44a03`（#125 别名与模型回显）经对照确认本网关已有等价且更严格的实现（内置名、链式/自引用拒绝、目录别名条目、错误帧保护、原始字节保留、流式帧级回显依赖原生 relay 的整帧写入），不替换；上游的 `-free` 隐式剥离与「别名让位于真实目录模型」与本网关既有文档化语义（显式别名优先、手动 alias）冲突，不吸收。
+- `e2b2a7c`（protocol 部分）：`readSSE` 按累计帧字节数（16 MiB）而非仅单行上限截断多行帧；rename reader 改有界 `ReadSlice` 累计；usage tracker 对超限尾部/帧明确失败而不再无界缓冲；Chat 工具 rename 状态键加入 choice 索引（多 choice 时工具 index 都从 0 起不再串话）；上游 `Retry-After` 只转发纯秒数或 HTTP-date 值（原生与 Chat 两条路径）；Chat 的 SSE 折叠路径由静默截断改为超过 64 MiB 显式报错。未移植同提交的 ForwardStream「先校验后转发」重写与 deferredStreamWriter：原生 relay 已有等价（且更强的字节级）界限，先校验后转发只影响 Chat 模式内部 relay，改为仅补帧界限，风险更低；Transcode 的错误文本泛化未移植，Chat 错误保持与原生一致的正文透传（既有错误路径已做密钥剥离）。
+- `95575c5`（tools.go 部分）：只移植 `ToolRenames.Add` 的零值 nil map 防护（兑现该类型「零值可用」的既有契约，通用修复）。其 `ClientToolPrefix` 由 `clint_` 改 `mcp_` 的部分经同日通用性复核后**不采纳**：上游改名是因为 Zen 免费层拒 `clint_` 字面量又不能拒 `mcp_`（会误拒 MCP 流量），这是 Zen 专属闸门，本网关上游无此证据；保留 distinctive 的 `clint_` 内嵌标记反而避免与真实 `mcp__…` 工具名撞前缀。该 machinery 在本网关无 gateway 调用方（休眠），前缀值不影响当前行为。
+- `30d6c08`（#116）：轮转日志文件 sink（32 MiB 触发、单 `.1` 备份、0600 文件/0700 目录、替换文件防护）移植为 `internal/telemetry/logfile.go`，新增 opt-in 配置 `logging.file_path`（相对配置文件解析，拒绝指向配置文件与 `data_dir` 状态文件）；配置后 slog 只写该文件（文本格式与原默认一致，写失败不影响服务，日志仍回退到 stderr），留空行为与既有脚本重定向完全一致。无 admin 热重载钩子，改路径需重启。
+- `9b44a03`（#125 别名与模型回显）经对照确认本网关已有等价且更严格的实现（内置名、链式/自引用拒绝、目录别名条目、错误帧保护、原始字节保留、流式帧级回显依赖原生 relay 的整帧写入），不替换；上游的 `-free` 隐式剥离与「别名让位于真实目录模型」与本网关既有文档化语义（显式别名优先、手动 alias）冲突，不移植。
 
-明确未吸收：`fac8dd3`（#75，Zen 匿名 Chat lane 的中断流续写：合成续写请求、拼接分段、重写 usage，依赖匿名路由/proxy 节点机器，且原生模式明确不合成成功结尾）、`8f691a0`（#190 client 环境隔离）、`6575c62`（#188 NBSP 工具描述改写）、`14faec7` 的 shaping 部分（title 预分类、legacy functions、prompt 环境配置）——这些都只服务于 opencode2api 的 free-tier shaping lane，本网关不注入官方提示词也不改写工具描述（原生透传，Chat 转换也保持客户端工具原样），没有落点；`159d7fd`/`0d05fe9`/`e2b2a7c` 的 OAuth/代理池/WARP 部分、`a256090`/`a0fbd6b` 的代理路由、`fc7744a` 的模型退役处理、`2e938ef` 的文档 URL 均与单上游直连的本网关无关。保留既有本地起源的 `commentary.go`/`tool_result.go`（上游主线从未有这两文件，它们是本网关适配基线一侧的 Responses 目标转换代码，不因 v1.5.2 而删改）。
+明确未移植：`fac8dd3`（#75，Zen 匿名 Chat lane 的中断流续写：合成续写请求、拼接分段、重写 usage，依赖匿名路由/proxy 节点机器，且原生模式明确不合成成功结尾）、`8f691a0`（#190 client 环境隔离）、`6575c62`（#188 NBSP 工具描述改写）、`14faec7` 的 shaping 部分（title 预分类、legacy functions、prompt 环境配置）——这些都只服务于 opencode2api 的 free-tier shaping lane，本网关不注入官方提示词也不改写工具描述（原生透传，Chat 转换也保持客户端工具原样），没有落点；`159d7fd`/`0d05fe9`/`e2b2a7c` 的 OAuth/代理池/WARP 部分、`a256090`/`a0fbd6b` 的代理路由、`fc7744a` 的模型退役处理、`2e938ef` 的文档 URL 均与单上游直连的本网关无关。保留既有本地起源的 `commentary.go`/`tool_result.go`（上游主线从未有这两文件，它们是本网关适配基线一侧的 Responses 目标转换代码，不因 v1.5.2 而删改）。
 
-通用性复核（同日追记）：逐项核对本次吸收代码是否只对 OpenCode/Zen 成立。除上述前缀外，其余吸收项均为与上游无关的通用逻辑——assistant 项合并是 Responses↔Chat 编码的轮次语义，帧界限与原生 relay 既有 16 MiB 上限一致，Retry-After 校验按 RFC 9110 值形式，保留最近 HTTP 响应是通用重试语义，日志轮转是标准库实现的通用 sink（本网关的配置校验只引用自己的状态文件）。`ClientToolWireName` 注释中原有的「free tier 拒绝」表述已改写为通用理由（digest 不透明、稳定命名），内联注释中的移植出处改为行为依据本身，出处统一保留在 NOTICE 与本节。
+通用性复核（同日追记）：逐项核对本次移植代码是否只对 OpenCode/Zen 成立。除上述前缀外，其余移植项均为与上游无关的通用逻辑——assistant 项合并是 Responses↔Chat 编码的轮次语义，帧界限与原生 relay 既有 16 MiB 上限一致，Retry-After 校验按 RFC 9110 值形式，保留最近 HTTP 响应是通用重试语义，日志轮转是标准库实现的通用 sink（本网关的配置校验只引用自己的状态文件）。`ClientToolWireName` 注释中原有的「free tier 拒绝」表述已改写为通用理由（digest 不透明、稳定命名），内联注释中的移植出处改为行为依据本身，出处统一记录在本节。
 
-验证：新增单测覆盖 Responses 相邻 assistant 合并、readSSE 多行帧界限、tracker 尾部界限与粘性错误、ToolRenames 零值、媒体恢复保留 413、日志轮转与关闭语义、logging 路径保护；`go test ./...`、`go vet ./...` 与构建在交付前复跑（结果见提交时记录）。
+验证：新增单测覆盖 Responses 相邻 assistant 合并、readSSE 多行帧界限、tracker 尾部界限与粘性错误、ToolRenames 零值、媒体恢复保留 413、日志轮转与关闭语义、logging 路径保护；`go test ./...`、`go vet ./...` 与构建在交付前复跑，均通过。
 
 ## 适配残留排查：Zen 专属逻辑与无调用方代码（2026-12-09 追记）
 
@@ -330,7 +330,7 @@ Go 单元与集成测试、`go vet ./...` 通过；Windows amd64 和 Linux amd64
 - **注释通用化**：`prompt_cache_key` 的 OpenCode 表述、Responses 编码 knob 注释中的 OpenCode 表述改为通用客户端表述；行为不变。
 - **核查后保留**：`normalizeToolReasoningHistory` 与厂商提示（deepseek/kimi/moonshot/mimo）是按 DeepSeek 系上游的通用行为（补 `reasoning_content`、修复思考历史），对本网关的 DeepSeek 命名模型在 Chat 模式可达，非 Zen 专属；`normalizeThinking` 的 effort 映射只发生在 opt-in 的 Chat 模式且有既有测试覆盖；媒体恢复的 opencode（框架）移植注释是准确出处说明，保留。
 
-修复后 `go test ./...`、`go vet ./...` 与构建复跑通过（见交付记录），网关行为变化仅限 Chat 模式不再提升小额输出预算；原生模式无行为变化。
+修复后 `go test ./...`、`go vet ./...` 与构建复跑均通过，网关行为变化仅限 Chat 模式不再提升小额输出预算；原生模式无行为变化。
 
 ## 依据
 
