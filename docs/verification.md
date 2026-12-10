@@ -332,6 +332,14 @@ Go 单元与集成测试、`go vet ./...` 通过；Windows amd64 和 Linux amd64
 
 修复后 `go test ./...`、`go vet ./...` 与构建复跑均通过，网关行为变化仅限 Chat 模式不再提升小额输出预算；原生模式无行为变化。
 
+## Codex 远程模型目录（2026-12-10）
+
+依据 OpenAI 官方文档（learn.chatgpt.com/docs/enterprise/roll-out-a-gateway 的 Implement the catalog endpoint / Serve a remote catalog、connect-to-a-gateway 的 Configure your model catalog，以及 Codex 源码 rust-v0.162.1 的 `protocol/src/openai_models.rs`）：Codex 以 `GET {base_url}/models?client_version=<按点分版本>` 带 Provider 认证请求目录，期望直接返回完整 `ModelsResponse` JSON（`{"models":[…]}`，每条 slug 唯一非空）；命令认证（本网关前端的 auth 脚本即此情形）支持默认发现路径，纯 API Key 的 Provider 需显式配置 `model_catalog_url`；显式 URL 不再自动拼 `/models` 且拒绝重定向；本地 `model_catalog_json` 优先于远程 URL，必须移除。`ModelInfo` 反序列化要求每条至少有 slug/display_name/supported_reasoning_levels/shell_type/visibility/supported_in_api/priority/support_verbosity/truncation_policy/experimental_supported_tools，并必须带 `base_instructions` 或 `model_messages.instructions_template`，否则整个目录被拒。
+
+实现：网关在 `GET /v1/models` 检测到 `client_version` 查询参数时进入 Codex 目录模式（其余请求保持 OpenAI 列表格式不变）。配置 `models.codex_catalog_file`（相对路径以配置文件目录为基准）时逐请求读取并校验——非空、slug 唯一非空、含 instructions——通过则原样返回文件字节以保留与客户端版本匹配的 schema 及未知字段；未配置或无效时由当前模型目录合成满足必填字段的最小目录（instructions 字段留空，跳过纯音频语音模型）。鉴权与现有 `/v1/models` 一致（本地 Key），不重定向。
+
+本机切换与验证：部署配置将 `codex_catalog_file` 指向既有的 `C:\Users\osman\.codex\opencrabs-model-catalog.json`；直连 8088 与经本地 18735 适配器（原样转发路径含 query 及 Authorization）请求 `?client_version=0.175.0` 均返回 200 且字节与源文件 sha256 一致（`X-Model-Catalog-Source: codex_file`），无凭据请求返回 401，无参数的普通列表不变。Codex 配置已停用 `model_catalog_json`（注释保留原行）、在 `[model_providers.custom]` 增加 `model_catalog_url = "http://127.0.0.1:18735/v1/models"`；本机 Codex CLI 0.175.0 执行 `codex debug models` 成功从网关加载目录（仅 deepseek 一条，display_name/context_window 与文件一致）。桌面应用需重启后生效。
+
 ## 依据
 
 - [Claude Code 网关规范](https://code.claude.com/docs/en/llm-gateway-protocol)：保留协议头、特性字段、错误和重试信号，count_tokens 为可选接口。

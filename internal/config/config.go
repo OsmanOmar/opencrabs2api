@@ -206,6 +206,12 @@ func Load(path string) (Config, error) {
 		}
 		c.Logging.FilePath = resolved
 	}
+	if c.Models.CodexCatalogFile != "" && !filepath.IsAbs(c.Models.CodexCatalogFile) {
+		c.Models.CodexCatalogFile = filepath.Join(filepath.Dir(path), c.Models.CodexCatalogFile)
+	}
+	if abs, err := filepath.Abs(c.Models.CodexCatalogFile); c.Models.CodexCatalogFile != "" && err == nil {
+		c.Models.CodexCatalogFile = abs
+	}
 	return c, nil
 }
 

@@ -11,7 +11,8 @@
       "claude-opencrabs": "deepseek-v4.1-flash",
       "claude-opus-5": "deepseek-v4.1-flash",
       "deepseek-v4.1-flash-free": "deepseek-v4.1-flash"
-    }
+    },
+    "codex_catalog_file": ""
   },
   "protocol_mode": "native",
   "logging": {

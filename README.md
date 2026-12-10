@@ -63,7 +63,7 @@ opencrabs2api-stop; .\scripts\deploy.ps1; opencrabs2api-start
 
 | 路由 | 行为 |
 | --- | --- |
-| `GET /v1/models` | 上游目录、磁盘缓存、备用目录与本地语音模型，可按 `output_modalities` 筛选 |
+| `GET /v1/models` | 上游目录、磁盘缓存、备用目录与本地语音模型，可按 `output_modalities` 筛选；带 `client_version`（Codex）时按下方 Codex 目录格式返回 |
 | `POST /v1/messages` | 原生 Messages JSON/SSE，保留 `?beta=true` |
 | `POST /v1/messages/count_tokens` | 原生转发（当前上游 404，Claude Code 可自估） |
 | `POST /v1/responses` | 原生 Responses JSON/SSE；本地 `previous_response_id` |
@@ -112,6 +112,7 @@ Invoke-WebRequest -Uri 'http://127.0.0.1:8088/v1/audio/speech' -Method Post -Hea
 | `auto_install` | `true` |
 | `default_model` | `deepseek-v4.1-flash` |
 | `models.aliases` | `{}` |
+| `models.codex_catalog_file` | `""`（未启用）；Codex ModelsResponse JSON 文件路径，Codex 请求目录时原样返回 |
 | `protocol_mode` | `native` |
 | `logging.file_path` | `""`（stderr）；非空只写该文件并按 32 MiB 轮转 |
 | `timeout_seconds` | `300`（含完整流式输出） |

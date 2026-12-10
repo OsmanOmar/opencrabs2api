@@ -11,6 +11,13 @@ import (
 // ModelsConfig follows opencode2api's models.aliases configuration shape.
 type ModelsConfig struct {
 	Aliases map[string]string `json:"aliases,omitempty"`
+	// CodexCatalogFile optionally points at a Codex ModelsResponse JSON file
+	// ({"models":[{"slug": ...}, ...]}) served verbatim to Codex clients that
+	// request GET /v1/models?client_version=..., so a gateway can host the
+	// model catalog instead of each client keeping a local catalog file.
+	// Relative paths resolve against the config directory. Empty disables
+	// file serving and a minimal catalog is synthesized instead.
+	CodexCatalogFile string `json:"codex_catalog_file,omitempty"`
 }
 
 var aliasName = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._/-]{0,127}$`)

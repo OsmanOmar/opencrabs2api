@@ -159,6 +159,10 @@ func (g *Gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			fail(405, "use GET")
 			return
 		}
+		if r.URL.Query().Has("client_version") {
+			g.serveCodexCatalog(w, r)
+			return
+		}
 		g.models.mu.RLock()
 		data := append([]byte{}, g.models.Data...)
 		source := g.models.Source

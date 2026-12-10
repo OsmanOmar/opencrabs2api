@@ -101,6 +101,25 @@ func TestLoggingFilePathResolutionAndProtection(t *testing.T) {
 	}
 }
 
+func TestCodexCatalogFileResolution(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "config.json")
+	raw, _ := json.Marshal(map[string]any{
+		"server_keys": []string{"local-alias-test-key"},
+		"models":      map[string]any{"codex_catalog_file": "catalog.json"},
+	})
+	if err := os.WriteFile(path, raw, 0600); err != nil {
+		t.Fatal(err)
+	}
+	c, err := Load(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := filepath.Join(dir, "catalog.json"); c.Models.CodexCatalogFile != want {
+		t.Fatalf("resolved = %q, want %q", c.Models.CodexCatalogFile, want)
+	}
+}
+
 func TestSpeechProviderProxyRoutes(t *testing.T) {
 	cfg := Defaults().TTS
 	cfg.Proxy = "http://127.0.0.1:8011"

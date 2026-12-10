@@ -4,6 +4,10 @@
 
 ## [Unreleased]
 
+### 新增
+
+- 网关可托管 Codex 远程模型目录：配置 `models.codex_catalog_file` 指向 Codex ModelsResponse JSON 后，带 `client_version` 的 `GET /v1/models` 请求原样返回该文件（校验 slug 唯一非空且含 instructions）；未配置或文件无效时合成满足必填字段的最小目录（跳过语音模型），普通客户端的 OpenAI 列表格式不变。Codex 侧删去 `model_catalog_json`、改用 `model_catalog_url`（命令认证下也可走默认发现路径）后由网关集中维护目录。
+
 ## [2026-12-09]
 
 ### 变更
