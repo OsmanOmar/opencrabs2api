@@ -338,7 +338,7 @@ Go 单元与集成测试、`go vet ./...` 通过；Windows amd64 和 Linux amd64
 
 实现：网关在 `GET /v1/models` 检测到 `client_version` 查询参数时进入 Codex 目录模式（其余请求保持 OpenAI 列表格式不变）。配置 `models.codex_catalog_file`（相对路径以配置文件目录为基准）时逐请求读取并校验——非空、slug 唯一非空、含 instructions——通过则原样返回文件字节以保留与客户端版本匹配的 schema 及未知字段；未配置或无效时由当前模型目录合成满足必填字段的最小目录（instructions 字段留空，跳过纯音频语音模型）。鉴权与现有 `/v1/models` 一致（本地 Key），不重定向。
 
-本机切换与验证：部署配置将 `codex_catalog_file` 指向既有的 `C:\Users\osman\.codex\opencrabs-model-catalog.json`；直连 8088 与经本地 18735 适配器（原样转发路径含 query 及 Authorization）请求 `?client_version=0.175.0` 均返回 200 且字节与源文件 sha256 一致（`X-Model-Catalog-Source: codex_file`），无凭据请求返回 401，无参数的普通列表不变。Codex 配置已停用 `model_catalog_json`（注释保留原行）、在 `[model_providers.custom]` 增加 `model_catalog_url = "http://127.0.0.1:18735/v1/models"`；本机 Codex CLI 0.175.0 执行 `codex debug models` 成功从网关加载目录（仅 deepseek 一条，display_name/context_window 与文件一致）。桌面应用需重启后生效。
+本机切换与验证：部署配置将 `codex_catalog_file` 指向部署目录自持的副本 `C:\Users\osman\opencrabs2api\codex-model-catalog.json`（由原 `.codex` 文件复制，内容一致；原文件不再被 Codex 或网关引用）；直连 8088 与经本地 18735 适配器（原样转发路径含 query 及 Authorization）请求 `?client_version=0.175.0` 均返回 200 且字节与源文件 sha256 一致（`X-Model-Catalog-Source: codex_file`），无凭据请求返回 401，无参数的普通列表不变。Codex 配置已停用 `model_catalog_json`（注释保留原行）、在 `[model_providers.custom]` 增加 `model_catalog_url = "http://127.0.0.1:18735/v1/models"`；本机 Codex CLI 0.175.0 执行 `codex debug models` 成功从网关加载目录（仅 deepseek 一条，display_name/context_window 与文件一致）。桌面应用需重启后生效。
 
 ## 依据
 
